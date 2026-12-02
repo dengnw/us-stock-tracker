@@ -22,12 +22,15 @@ def pct(a, b):
 
 def fetch():
     df = yf.download(TICKERS + [BENCH], period="2y", auto_adjust=True, progress=False)
-    return df["Close"], df["Volume"]
+    return df
 
 
-def metrics(close, vol, t):
-    c = close[t].dropna()
-    v = vol[t].dropna()
+def metrics(df, t):
+    c = df["Close"][t].dropna()
+    v = df["Volume"][t].dropna()
+    ma20 = c.rolling(20).mean()
+    N = min(252, len(c))
+    r2 = lambda ser: [None if x != x else round(float(x), 2) for x in ser.iloc[-N:]]
     last, prev = c.iloc[-1], c.iloc[-2]
     ma = c.rolling(RULES["ma_cross_days"]).mean()
     v20 = v.iloc[-21:-1].mean()
@@ -46,8 +49,8 @@ def metrics(close, vol, t):
         "was_above_ma": bool(prev > ma.iloc[-2]),
         "series": {
             "d": [x.strftime("%Y-%m-%d") for x in yr.index],
-            "c": [round(float(x), 2) for x in yr],
-            "m": [None if x != x else round(float(x), 2) for x in ma.iloc[-len(yr):]],
+            "o": r2(df["Open"][t].dropna()), "h": r2(df["High"][t].dropna()), "l": r2(df["Low"][t].dropna()),
+            "c": r2(c), "v": [int(x) for x in v.iloc[-N:]], "m20": r2(ma20), "m50": r2(ma),
         },
     }
 
@@ -81,7 +84,7 @@ CSS = """
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webkit-text-size-adjust:100%}
-.wrap{max-width:900px;margin:0 auto;padding:0 14px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 14px}
 .mast{background:var(--navy);color:#fff;padding:22px 0 18px;border-bottom:3px solid var(--gold)}
 .brand{font-size:12px;letter-spacing:.18em;color:var(--gold);font-weight:700}
 .mast h1{margin:6px 0 4px;font-size:24px;letter-spacing:.02em}
@@ -127,7 +130,9 @@ table{border-collapse:collapse;width:100%}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed=true]{background:var(--navy);color:#fff;font-weight:600}
 .chart{position:relative;margin-top:6px;touch-action:pan-y}
-.chart svg{display:block;width:100%;height:240px}
+.chart .ec{width:100%;height:400px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+.cols>div{min-width:0}
 .chart text{font:11px "PingFang SC","Microsoft YaHei",sans-serif;fill:var(--mute);font-variant-numeric:tabular-nums}
 .tip{position:absolute;top:4px;pointer-events:none;background:var(--navy);color:#fff;font-size:12px;line-height:1.5;padding:6px 9px;border-radius:4px;max-width:230px;display:none;z-index:2}
 .tip b{font-size:14px}
@@ -157,54 +162,52 @@ a{color:#1f5fa8}
 .empty{color:var(--mute);font-size:14px;margin:0}
 .btn{display:inline-block;margin-top:10px;background:var(--navy);color:#fff;text-decoration:none;font-size:14px;font-weight:600;padding:7px 16px;border-radius:4px}
 footer{color:var(--mute);font-size:12px;padding:14px 0 36px;text-align:center}
-@media(max-width:600px){.two{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.head h3{font-size:22px}.px{font-size:24px}ul.events li{grid-template-columns:1fr;gap:0}}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+@media(max-width:600px){.chart .ec{height:340px}.two{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.head h3{font-size:22px}.px{font-size:24px}ul.events li{grid-template-columns:1fr;gap:0}}
 """
 
 JS = r"""
 (function(){
-var NS='http://www.w3.org/2000/svg',RANGES={m1:22,m3:64,y1:9999},NAMES={m1:'近 1 个月',m3:'近 3 个月',y1:'近 1 年'};
-function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
-function nice(lo,hi,n){var raw=(hi-lo)/n,mag=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/mag,st=(f<1.5?1:f<3?2:f<7?5:10)*mag,o=[];for(var v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st)o.push(v);return o}
-function fp(v){return v>=1000?v.toFixed(0):v.toFixed(2)}
-function draw(box,range){
-  var S=CH[box.dataset.t],n=Math.min(RANGES[range],S.d.length),o=S.d.length-n;
-  var d=S.d.slice(o),c=S.c.slice(o),m=S.m.slice(o);
-  var svg=box.querySelector('svg'),tip=box.querySelector('.tip');svg.innerHTML='';
-  var W=box.clientWidth,H=240,L=6,R=54,T=14,B=24;svg.setAttribute('viewBox','0 0 '+W+' '+H);
-  var all=c.concat(m.filter(function(x){return x!=null})),lo=Math.min.apply(0,all),hi=Math.max.apply(0,all),pad=(hi-lo)*0.08||1;lo-=pad;hi+=pad;
-  var X=function(i){return L+i*(W-L-R)/(n-1)},Y=function(v){return T+(hi-v)/(hi-lo)*(H-T-B)};
-  var lyy=Y(c[n-1]);nice(lo,hi,6).forEach(function(v){el('line',{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:'#e3e7ee','stroke-width':1},svg);if(Math.abs(Y(v)-lyy)>14)el('text',{x:W-R+6,y:Y(v)+4},svg).textContent=fp(v)});
-  var lastLab=-99;
-  for(var i=0;i<n;i++){var lab=null;
-    if(range==='m1'){if(i%5===0)lab=d[i].slice(5).replace('-','/')}
-    else if(i>0&&d[i].slice(5,7)!==d[i-1].slice(5,7)){var mo=+d[i].slice(5,7);lab=(mo===1?d[i].slice(2,4)+'年':'')+mo+'月'}
-    if(lab&&X(i)-lastLab>(range==='y1'?34:44)&&X(i)<W-R-16){el('text',{x:X(i),y:H-7,'text-anchor':'middle'},svg).textContent=lab;lastLab=X(i)}}
-  var p='',a='';c.forEach(function(v,i){p+=(i?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1)});
-  a=p+'L'+X(n-1).toFixed(1)+','+(H-B)+'L'+L+','+(H-B)+'Z';
-  el('path',{d:a,fill:'#17233b','fill-opacity':.06},svg);
-  var mp='',pen=false;m.forEach(function(v,i){if(v==null){pen=false;return}mp+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1);pen=true});
-  if(mp)el('path',{d:mp,fill:'none',stroke:'#9aa3b2','stroke-width':1.5,'stroke-dasharray':'5 4'},svg);
-  el('path',{d:p,fill:'none',stroke:'#17233b','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
-  var newsAt={};S.n.forEach(function(x){for(var i=0;i<n;i++){if(d[i]>=x.date){(newsAt[i]=newsAt[i]||[]).push(x.text);break}}});
-  Object.keys(newsAt).forEach(function(i){el('circle',{cx:X(+i),cy:Y(c[i]),r:5,fill:'#d8ab3c',stroke:'#fff','stroke-width':2},svg)});
-  var lx=X(n-1),ly=Y(c[n-1]);el('circle',{cx:lx,cy:ly,r:4,fill:'#17233b',stroke:'#fff','stroke-width':2},svg);
-  el('rect',{x:W-R+3,y:ly-9,width:R-4,height:18,rx:3,fill:'#17233b'},svg);var lt=el('text',{x:W-R+6,y:ly+4,style:'fill:#fff;font-weight:700'},svg);lt.textContent=fp(c[n-1]);
-  var ch=el('line',{y1:T,y2:H-B,stroke:'#6b7585','stroke-width':1,visibility:'hidden'},svg),dot=el('circle',{r:4.5,fill:'#fff',stroke:'#17233b','stroke-width':2,visibility:'hidden'},svg);
-  var chg=(c[n-1]/c[0]-1)*100,hiI=c.indexOf(Math.max.apply(0,c)),loI=c.indexOf(Math.min.apply(0,c));
-  box.parentNode.querySelector('.rangeinfo').innerHTML=NAMES[range]+'涨跌 <span class="'+(chg>=0?'up':'down')+'">'+(chg>=0?'+':'')+chg.toFixed(1)+'%</span> · 最高 '+fp(c[hiI])+'（'+d[hiI].slice(5).replace('-','/')+'）· 最低 '+fp(c[loI])+'（'+d[loI].slice(5).replace('-','/')+'）';
-  function move(ev){var r=svg.getBoundingClientRect(),x=ev.clientX-r.left,i=Math.max(0,Math.min(n-1,Math.round((x-L)/((W-L-R)/(n-1)))));
-    ch.setAttribute('x1',X(i));ch.setAttribute('x2',X(i));ch.setAttribute('visibility','visible');dot.setAttribute('cx',X(i));dot.setAttribute('cy',Y(c[i]));dot.setAttribute('visibility','visible');
-    var dc=i?((c[i]/c[i-1]-1)*100):0,h='<b>'+fp(c[i])+'</b> <span style="color:'+(dc>=0?'#ff9c8f':'#8fdcab')+'">'+(dc>=0?'+':'')+dc.toFixed(1)+'%</span><br>'+d[i]+(m[i]!=null?'<br>50 日均线 '+fp(m[i]):'');
-    if(newsAt[i])h+='<span class="n">'+newsAt[i].join('<br>')+'</span>';
-    tip.innerHTML=h;tip.style.display='block';var tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(W-tw,X(i)<W/2?X(i)+12:X(i)-tw-12))+'px'}
-  function leave(){ch.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden');tip.style.display='none'}
-  svg.onpointermove=move;svg.onpointerdown=move;svg.onpointerleave=leave;
-}
-var boxes=[].slice.call(document.querySelectorAll('.chart'));
-boxes.forEach(function(b){b.dataset.r='m3';draw(b,'m3');
-  [].forEach.call(b.parentNode.querySelectorAll('.seg button'),function(btn){btn.onclick=function(){
-    [].forEach.call(btn.parentNode.children,function(x){x.setAttribute('aria-pressed',x===btn)});b.dataset.r=btn.dataset.r;draw(b,btn.dataset.r)}})});
-var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(function(){boxes.forEach(function(b){draw(b,b.dataset.r)})},150)});
+if(!window.echarts)return;
+var UP='#c0392b',DN='#1e8a4c',NAVY='#17233b',RANGES={m1:22,m3:64,y1:9999},NAMES={m1:'近 1 个月',m3:'近 3 个月',y1:'近 1 年'},charts=[];
+function fp(v){return v==null?'—':v>=1000?v.toFixed(0):v.toFixed(2)}
+function fv(v){return v>=1e8?(v/1e8).toFixed(2)+' 亿股':(v/1e4).toFixed(0)+' 万股'}
+[].forEach.call(document.querySelectorAll('.chart'),function(box){
+  var S=CH[box.dataset.t],n=S.d.length,k=[],vol=[],marks=[],newsAt={},i;
+  for(i=0;i<n;i++){k.push([S.o[i],S.c[i],S.l[i],S.h[i]]);vol.push({value:S.v[i],itemStyle:{color:S.c[i]>=S.o[i]?UP:DN,opacity:.5}})}
+  S.n.forEach(function(x){for(var i=0;i<n;i++){if(S.d[i]>=x.date){(newsAt[i]=newsAt[i]||[]).push(x.text);break}}});
+  Object.keys(newsAt).forEach(function(i){marks.push({coord:[S.d[i],S.h[i]]})});
+  var ch=echarts.init(box.querySelector('.ec')),info=box.parentNode.querySelector('.rangeinfo');
+  var ax={lineStyle:{color:'#cfd5df'}},lab={color:'#6b7585',fontSize:11};
+  ch.setOption({animation:false,textStyle:{fontFamily:'"PingFang SC","Microsoft YaHei",sans-serif'},
+    legend:{top:0,left:0,itemWidth:16,itemHeight:8,itemGap:14,textStyle:{color:'#6b7585',fontSize:12},data:['日K','20日均线','50日均线']},
+    axisPointer:{link:[{xAxisIndex:'all'}],label:{backgroundColor:NAVY}},
+    tooltip:{trigger:'axis',axisPointer:{type:'cross',lineStyle:{color:'#8a93a3'}},backgroundColor:'rgba(23,35,59,.96)',borderWidth:0,padding:[8,11],confine:true,textStyle:{color:'#fff',fontSize:12},
+      formatter:function(ps){var i=ps[0].dataIndex,pc=i?S.c[i-1]:S.o[i],dc=(S.c[i]/pc-1)*100,col=dc>=0?'#ff9c8f':'#8fdcab';
+        var h='<b style="font-size:13px">'+S.d[i]+'</b><br>收盘 <b>'+fp(S.c[i])+'</b> <span style="color:'+col+'">'+(dc>=0?'+':'')+dc.toFixed(2)+'%</span><br>开 '+fp(S.o[i])+'　高 '+fp(S.h[i])+'　低 '+fp(S.l[i])+'<br>成交量 '+fv(S.v[i])+'<br>20 日均线 '+fp(S.m20[i])+'　50 日均线 '+fp(S.m50[i]);
+        if(newsAt[i])h+='<div style="color:#f0d488;margin-top:5px;max-width:260px;white-space:normal">'+newsAt[i].join('<br>')+'</div>';return h}},
+    grid:[{left:10,right:60,top:32,height:'58%'},{left:10,right:60,top:'75%',height:'15%'}],
+    xAxis:[{type:'category',data:S.d,axisLine:ax,axisTick:{show:false},axisLabel:{show:false},axisPointer:{label:{show:false}}},
+           {type:'category',gridIndex:1,data:S.d,axisLine:ax,axisTick:{show:false},axisLabel:Object.assign({formatter:function(v){return v.slice(5).replace('-','/')}},lab)}],
+    yAxis:[{scale:true,position:'right',axisLine:{show:false},axisTick:{show:false},axisLabel:lab,splitLine:{lineStyle:{color:'#eceff4'}}},
+           {scale:true,gridIndex:1,position:'right',splitNumber:2,axisLine:{show:false},axisTick:{show:false},splitLine:{show:false},axisPointer:{label:{show:false}},axisLabel:Object.assign({},lab,{fontSize:10,formatter:function(v){return v>=1e8?(v/1e8).toFixed(1)+'亿':(v/1e4).toFixed(0)+'万'}})}],
+    dataZoom:[{type:'inside',xAxisIndex:[0,1],startValue:Math.max(0,n-64),endValue:n-1}],
+    series:[{name:'日K',type:'candlestick',data:k,itemStyle:{color:UP,color0:DN,borderColor:UP,borderColor0:DN},
+        markPoint:{symbol:'circle',symbolSize:11,symbolOffset:[0,-11],silent:true,itemStyle:{color:'#d8ab3c',borderColor:'#fff',borderWidth:2},label:{show:false},data:marks},
+        markLine:{symbol:'none',silent:true,lineStyle:{color:NAVY,type:'dashed',width:1},label:{position:'end',backgroundColor:NAVY,color:'#fff',padding:[3,5],borderRadius:3,fontWeight:700,formatter:function(){return fp(S.c[n-1])}},data:[{yAxis:S.c[n-1]}]}},
+      {name:'20日均线',type:'line',data:S.m20,showSymbol:false,smooth:true,lineStyle:{width:1.4,color:'#3d6db5'},itemStyle:{color:'#3d6db5'}},
+      {name:'50日均线',type:'line',data:S.m50,showSymbol:false,smooth:true,lineStyle:{width:1.4,color:'#9a7bb5'},itemStyle:{color:'#9a7bb5'}},
+      {name:'成交量',type:'bar',xAxisIndex:1,yAxisIndex:1,data:vol,barWidth:'60%'}]});
+  function setRange(r){var a=Math.max(0,n-RANGES[r]),hi=a,lo=a,i;
+    ch.dispatchAction({type:'dataZoom',startValue:a,endValue:n-1});
+    for(i=a;i<n;i++){if(S.h[i]>S.h[hi])hi=i;if(S.l[i]<S.l[lo])lo=i}
+    var chg=(S.c[n-1]/S.c[a]-1)*100;
+    info.innerHTML=NAMES[r]+'涨跌 <span class="'+(chg>=0?'up':'down')+'">'+(chg>=0?'+':'')+chg.toFixed(1)+'%</span> · 最高 '+fp(S.h[hi])+'（'+S.d[hi].slice(5).replace('-','/')+'）· 最低 '+fp(S.l[lo])+'（'+S.d[lo].slice(5).replace('-','/')+'）'}
+  setRange('m3');charts.push(ch);
+  [].forEach.call(box.parentNode.querySelectorAll('.seg button'),function(btn){btn.onclick=function(){
+    [].forEach.call(btn.parentNode.children,function(x){x.setAttribute('aria-pressed',x===btn)});setRange(btn.dataset.r)}});
+});
+var t;window.addEventListener('resize',function(){clearTimeout(t);t=setTimeout(function(){charts.forEach(function(c){c.resize()})},150)});
 })();
 """
 
@@ -251,23 +254,23 @@ def render(ms, bench, alerts_log, today_alerts):
                  f'<p class="meta"><span class="tag">{esc(s["layer"])}</span>{esc(s["why"])}</p>')
         P.append(f'<div class="kpis"><div class="kpi"><b>{fmt(m["d5"])}</b><i>5 日</i></div><div class="kpi"><b>{fmt(m["m1"])}</b><i>1 个月</i></div>'
                  f'<div class="kpi"><b>{fmt(m["from_high"])}</b><i>距一年高点</i></div><div class="kpi"><b>{m["vol_ratio"]:.1f} 倍</b><i>成交量 / 20 日均量</i></div></div>')
-        P.append('<div class="chartbar"><div class="legend"><span><i class="lg-line"></i>收盘价（美元）</span><span><i class="lg-ma"></i>50 日均线</span><span><i class="lg-news"></i>有重要新闻</span></div>'
+        P.append('<div class="chartbar"><div class="legend"><span>日 K 线（美元，红涨绿跌）</span><span><i class="lg-news"></i>有重要新闻的交易日</span></div>'
                  '<div class="seg" role="group" aria-label="时间范围"><button data-r="m1" aria-pressed="false">1 个月</button><button data-r="m3" aria-pressed="true">3 个月</button><button data-r="y1" aria-pressed="false">1 年</button></div></div>'
-                 f'<div class="chart" data-t="{esc(t)}"><svg role="img" aria-label="{esc(t)} 股价走势"></svg><div class="tip"></div></div><div class="rangeinfo"></div>')
+                 f'<div class="chart" data-t="{esc(t)}"><div class="ec" role="img" aria-label="{esc(t)} 日 K 线图"></div></div><div class="rangeinfo"></div>')
         th = s.get("thesis")
         if th:
             P.append(f'<h4>基本判断</h4><div class="view">{esc(th["view"])}</div><div class="two">'
                      '<div class="box dr"><h5>近期驱动点</h5><ul>' + "".join(f"<li>{esc(x)}</li>" for x in th["drivers"]) + '</ul></div>'
                      '<div class="box rk"><h5>近期风险点</h5><ul>' + "".join(f"<li>{esc(x)}</li>" for x in th["risks"]) + '</ul></div></div>'
                      '<p class="note">初步判断，根据下方公告整理，供团队讨论和修改。</p>')
-        P.append("<h4>近期重要新闻</h4><ul class='news'>")
+        P.append("<div class='cols'><div><h4>近期重要新闻</h4><ul class='news'>")
         for n in s["news"]:
             P.append(f"<li><span class='d'>{esc(n['date'][5:].replace('-', '/'))}</span><span>{esc(n['text'])} <a href='{esc(n['url'])}' target='_blank' rel='noopener'>原文</a></span></li>")
-        P.append("</ul><h4>接下来的时间点</h4><ul class='events'>")
+        P.append("</ul></div><div><h4>接下来的时间点</h4><ul class='events'>")
         for e in s["events"]:
             est = "" if e.get("confirmed") else "<span class='est'>预计</span>"
             P.append(f"<li><span class='d'>{esc(e['when'])}</span><span>{esc(e['text'])}{est}</span></li>")
-        P.append("</ul><h4>同事看法与回检</h4>")
+        P.append("</ul></div></div><h4>同事看法与回检</h4>")
         if s["views"]:
             P.append("<div class='scroll'><table class='views'><tr><th>日期</th><th>同事</th><th>看法</th><th>怎么验证</th><th>到期</th><th>结果</th></tr>")
             for v in s["views"]:
@@ -291,14 +294,14 @@ def render(ms, bench, alerts_log, today_alerts):
 <li>成交量达到 20 日均量的 {RULES['volume_ratio']} 倍</li>
 <li>股价站上或跌破 {RULES['ma_cross_days']} 日均线</li></ul></div>
 <footer>光量资本 Photon Fund · 内部参考，不构成投资建议<br>行情来自 Yahoo Finance · 新闻来自公司公告 · 页面生成于 {now}（美西时间）</footer>
-</div><script>var CH={json.dumps(chart_data, ensure_ascii=False, separators=(',', ':'))};{JS}</script></body></html>""")
+</div><script src="echarts.min.js"></script><script>var CH={json.dumps(chart_data, ensure_ascii=False, separators=(',', ':'))};{JS}</script></body></html>""")
     return "\n".join(P)
 
 
 def main():
-    close, vol = fetch()
-    ms = {t: metrics(close, vol, t) for t in TICKERS}
-    bench = metrics(close, vol, BENCH)
+    df = fetch()
+    ms = {t: metrics(df, t) for t in TICKERS}
+    bench = metrics(df, BENCH)
     log = json.loads(ALERTS_FILE.read_text(encoding="utf-8")) if ALERTS_FILE.exists() else []
     seen = {(a["date"], a["ticker"], a["text"]) for a in log}
     today = {}
