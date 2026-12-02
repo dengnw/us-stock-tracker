@@ -1,0 +1,91 @@
+{
+  "title": "光量美股跟踪 · 5 只试点",
+  "form_url": "",
+  "rules": {
+    "day_move_pct": 5,
+    "five_day_move_pct": 12,
+    "volume_ratio": 2,
+    "ma_cross_days": 50
+  },
+  "stocks": [
+    {
+      "ticker": "NVDA",
+      "name": "Nvidia",
+      "layer": "第二层 · 多次讨论",
+      "why": "池里讨论次数最多，4 位同事推荐过。",
+      "news": [
+        {"date": "2026-11-23", "text": "董事会一致决定恢复黄仁勋的总裁、CEO 和董事职务，立即生效。针对\"外国情报活动以他为目标\"的独立调查仍在继续，公司新设国家安全与出口管制委员会，并在招首席合规官。", "url": "https://nvidianews.nvidia.com/news/nvidia-board-reinstates-jensen-huang-as-president-ceo-and-board-director"},
+        {"date": "2026-11-17", "text": "三季度（2027 财年 Q3）收入 1158 亿美元，同比增 103%，其中数据中心 1076 亿美元。下季度收入指引 1300 亿美元（上下 3%）。回购额度增加 1500 亿美元，宣布收购 Hugging Face，Vera Rubin NVL72 开始量产出货。", "url": "https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-third-quarter-fiscal-2027"},
+        {"date": "2026-11-12", "text": "黄仁勋辞去 CEO、总裁和董事职务，CFO Colette Kress 出任临时 CEO，Harvey Jones 任董事会主席。", "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000082/nvidiaannouncesceotransiti.htm"},
+        {"date": "2026-11-08", "text": "董事会就\"CEO 被外国情报活动盯上\"的报道启动独立调查，黄仁勋为个人不当行为道歉并表示配合。", "url": "https://nvidianews.nvidia.com/news/statement-from-nvidia-board-of-directors"}
+      ],
+      "events": [
+        {"when": "未定", "text": "董事会独立调查出结论（公司未给时间表）", "confirmed": false},
+        {"when": "未定", "text": "收购 Hugging Face 的审批和交割", "confirmed": false},
+        {"when": "2027 年 1 月初", "text": "CES，往年有主题演讲（今年是否参加未确认）", "confirmed": false},
+        {"when": "2027 年 2 月下旬", "text": "Q4 财报，对照 1300 亿美元收入指引（按去年同期推算，日期未公布）", "confirmed": false}
+      ],
+      "views": []
+    },
+    {
+      "ticker": "COHR",
+      "name": "Coherent",
+      "layer": "第一层 · 模拟仓候选",
+      "why": "模拟仓候选，光通信方向的代表。",
+      "news": [
+        {"date": "2026-11-04", "text": "2027 财年 Q1 收入 23.7 亿美元，同比增 50%；数据中心与通信业务 19.5 亿美元（去年同期 10.9 亿），工业业务 4.2 亿美元（去年同期 4.9 亿）。非 GAAP 毛利率 40.6%，每股收益 2.09 美元。公司把长期目标上调为 2028 年底前单季毛利率超过 45%，并预计 2027 财年收入增长超过 60%。", "url": "https://www.sec.gov/Archives/edgar/data/820318/000119312526447200/d176836dex991.htm"}
+      ],
+      "events": [
+        {"when": "2027 年 2 月初", "text": "Q2 财报，对照指引：收入 25.5–27.5 亿美元，非 GAAP 每股收益 2.28–2.48 美元（按去年同期推算，日期未公布）", "confirmed": false},
+        {"when": "2027 财年内", "text": "公司预计出现第一个单季收入 30 亿美元的季度", "confirmed": false}
+      ],
+      "views": []
+    },
+    {
+      "ticker": "HOOD",
+      "name": "Robinhood",
+      "layer": "第一层 · 模拟仓候选",
+      "why": "模拟仓候选，零售交易和加密方向。",
+      "news": [
+        {"date": "2026-11-12", "text": "10 月运营数据：入金客户 2890 万，平台资产 3832 亿美元（环比降 3%），当月净入金 151 亿美元。加密交易量 170 亿美元，环比降 21%、同比降 48%；事件合约 59 亿份，同比增 136%。", "url": "https://www.nasdaq.com/press-release/robinhood-markets-inc-reports-october-2026-operating-data-2026-11-12"},
+        {"date": "2026-10-27", "text": "Q3 收入 14.2 亿美元，同比增 12%；净利润 4.76 亿美元，同比降 14%。交易收入增 19%，其中加密收入降 55% 至 1.2 亿美元，事件合约收入 1.73 亿美元。净利息收入降 9%。全年费用指引上限下调 2500 万美元。", "url": "https://www.nasdaq.com/press-release/robinhood-reports-third-quarter-2026-results-2026-10-27"},
+        {"date": "2026-10-27", "text": "与 Ripple 合作：稳定币 RLUSD 已上线 Robinhood Chain 和 Bitstamp，计划年内进入 Robinhood App。", "url": "https://www.nasdaq.com/press-release/ripple-and-robinhood-partner-power-next-generation-finance-2026-10-27"}
+      ],
+      "events": [
+        {"when": "12 月中旬", "text": "公布 11 月运营数据，重点看加密交易量和净入金（按上月节奏推算）", "confirmed": false},
+        {"when": "12 月底前", "text": "RLUSD 进入 Robinhood App（公司口径为\"年内\"）", "confirmed": false},
+        {"when": "2027 年 2 月上旬", "text": "Q4 财报（按去年同期推算，日期未公布）", "confirmed": false}
+      ],
+      "views": []
+    },
+    {
+      "ticker": "NBIS",
+      "name": "Nebius",
+      "layer": "第四层 · 保留",
+      "why": "算力租赁方向，和数据中心融资成本的研究直接相关。",
+      "news": [
+        {"date": "2026-11-12", "text": "Q3 收入 9.81 亿美元，同比增 571%；调整后 EBITDA 4.66 亿美元。单季资本开支 73 亿美元，经营现金流为 -2.73 亿美元。季末现金 74 亿美元，总债务 142 亿美元。", "url": "https://www.nasdaq.com/press-release/nebius-reports-third-quarter-2026-financial-results-2026-11-12"},
+        {"date": "2026-10-22", "text": "从花旗拿到 35 亿美元有担保贷款，期限 364 天，利率为 SOFR 加 2.75%，之后最高升到加 3.50%。公司称手上有超过 400 亿美元长期合同，可作为后续资产抵押融资的基础。", "url": "https://www.nasdaq.com/press-release/nebius-secures-35-billion-financing-facility-citi-2026-10-22"}
+      ],
+      "events": [
+        {"when": "未定", "text": "下一笔外部融资（可转债、增发或资产抵押融资）的时间和条件", "confirmed": false},
+        {"when": "2027 年 2 月中下旬", "text": "Q4 财报，重点看资本开支、现金消耗和合同金额（按去年同期推算，日期未公布）", "confirmed": false},
+        {"when": "2027 年 10 月", "text": "花旗 35 亿美元贷款到期", "confirmed": true}
+      ],
+      "views": []
+    },
+    {
+      "ticker": "APP",
+      "name": "AppLovin",
+      "layer": "第四层 · 保留",
+      "why": "池里少有的非硬件标的，广告方向。",
+      "news": [
+        {"date": "2026-11-04", "text": "Q3 收入 21.85 亿美元，同比增 55%；净利润 14.4 亿美元，同比增 72%；调整后 EBITDA 利润率 84%，自由现金流 14 亿美元。回购额度增加 32 亿美元，总额度到 36 亿美元。", "url": "https://www.sec.gov/Archives/edgar/data/1751008/000175100826000068/exhibit991-3q26earningspre.htm"}
+      ],
+      "events": [
+        {"when": "2027 年 2 月中旬", "text": "Q4 财报，对照指引：收入 23.65–23.95 亿美元，调整后 EBITDA 利润率 84%–85%（按去年同期推算，日期未公布）", "confirmed": false}
+      ],
+      "views": []
+    }
+  ]
+}
