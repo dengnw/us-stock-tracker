@@ -1,0 +1,106 @@
+{
+ "checked": "2026-12-04",
+ "ciks": {
+  "NVDA": 1045810,
+  "APP": 1751008,
+  "HOOD": 1783879,
+  "COHR": 820318,
+  "NBIS": 1513845
+ },
+ "items": {
+  "NVDA": [
+   {
+    "date": "2026-11-23",
+    "form": "8-K",
+    "what": "董事或高管变动",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000090/nvda-20261122.htm"
+   },
+   {
+    "date": "2026-11-17",
+    "form": "8-K",
+    "what": "发布业绩",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/nvda-20261117.htm"
+   },
+   {
+    "date": "2026-11-12",
+    "form": "8-K",
+    "what": "董事或高管变动",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000082/nvda-20261111.htm"
+   }
+  ],
+  "COHR": [
+   {
+    "date": "2026-11-20",
+    "form": "8-K",
+    "what": "股东大会投票结果",
+    "url": "https://www.sec.gov/Archives/edgar/data/820318/000119312526470356/d349041d8k.htm"
+   },
+   {
+    "date": "2026-11-19",
+    "form": "8-K",
+    "what": "Reg FD 披露",
+    "url": "https://www.sec.gov/Archives/edgar/data/820318/000119312526467737/d867801d8k.htm"
+   },
+   {
+    "date": "2026-11-04",
+    "form": "10-Q",
+    "what": "季度报告",
+    "url": "https://www.sec.gov/Archives/edgar/data/820318/000082031826000023/iivi-20260930.htm"
+   },
+   {
+    "date": "2026-11-04",
+    "form": "8-K",
+    "what": "发布业绩、Reg FD 披露",
+    "url": "https://www.sec.gov/Archives/edgar/data/820318/000119312526447200/d176836d8k.htm"
+   }
+  ],
+  "HOOD": [
+   {
+    "date": "2026-10-28",
+    "form": "10-Q",
+    "what": "季度报告",
+    "url": "https://www.sec.gov/Archives/edgar/data/1783879/000178387926000167/hood-20260930.htm"
+   },
+   {
+    "date": "2026-10-27",
+    "form": "8-K",
+    "what": "发布业绩",
+    "url": "https://www.sec.gov/Archives/edgar/data/1783879/000178387926000164/hood-20261027.htm"
+   }
+  ],
+  "NBIS": [
+   {
+    "date": "2026-11-12",
+    "form": "6-K",
+    "what": "外国发行人报告",
+    "url": "https://www.sec.gov/Archives/edgar/data/1513845/000110465926126238/nbis-20261112x6k.htm"
+   },
+   {
+    "date": "2026-11-12",
+    "form": "6-K",
+    "what": "外国发行人报告",
+    "url": "https://www.sec.gov/Archives/edgar/data/1513845/000110465926126008/tm2629571d1_6k.htm"
+   },
+   {
+    "date": "2026-10-22",
+    "form": "6-K",
+    "what": "外国发行人报告",
+    "url": "https://www.sec.gov/Archives/edgar/data/1513845/000110465926117978/tm2628078d1_6k.htm"
+   }
+  ],
+  "APP": [
+   {
+    "date": "2026-11-04",
+    "form": "10-Q",
+    "what": "季度报告",
+    "url": "https://www.sec.gov/Archives/edgar/data/1751008/000175100826000069/app-20260930.htm"
+   },
+   {
+    "date": "2026-11-04",
+    "form": "8-K",
+    "what": "发布业绩、股东大会投票结果",
+    "url": "https://www.sec.gov/Archives/edgar/data/1751008/000175100826000068/app-20261029.htm"
+   }
+  ]
+ }
+}

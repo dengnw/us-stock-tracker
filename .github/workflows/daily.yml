@@ -1,0 +1,43 @@
+name: Daily update
+
+# 每个交易日美股收盘后自动重新生成页面并发布。
+# 22:30 UTC = 美东 17:30（冬令时）/ 18:30（夏令时），都在 16:00 收盘之后；
+# 02:00 UTC 再跑一次，补上盘后才挂出来的 SEC 文件，也给第一次失败留个重试。
+on:
+  schedule:
+    - cron: "30 22 * * 1-5"
+    - cron: "0 2 * * 2-6"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Build page
+        run: |
+          strip() { sed -E 's/页面生成于 [0-9: -]+//' index.html | sha256sum; }
+          before=$(strip)
+          python -X utf8 build.py
+          [ "$before" = "$(strip)" ] && echo "changed=false" >> "$GITHUB_ENV" || echo "changed=true" >> "$GITHUB_ENV"
+      - name: Publish
+        if: env.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html alerts.json filings.json
+          git commit -m "Daily update $(date -u +%F)"
+          git push

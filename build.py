@@ -4,13 +4,17 @@
 新闻、时间点、判断、会上看法、关注名单、日历都在 data.json 里维护；异动记录累积在 alerts.json。
 用法: python build.py
 """
-import json, html, sys, datetime as dt
+import json, html, sys, time, urllib.request, datetime as dt
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import yfinance as yf
 
 HERE = Path(__file__).parent
 DATA = json.loads((HERE / "data.json").read_text(encoding="utf-8"))
 ALERTS_FILE = HERE / "alerts.json"
+FILINGS_FILE = HERE / "filings.json"  # SEC 文件列表的缓存，脚本自动维护
+ET = ZoneInfo("America/New_York")
+PT = ZoneInfo("America/Los_Angeles")
 RULES = DATA["rules"]
 STOCKS = DATA["stocks"]
 WATCH = DATA.get("watch", [])
@@ -27,7 +31,79 @@ def pct(a, b):
 
 def fetch():
     allt = list(dict.fromkeys(TICKERS + WTICKERS + [i["ticker"] for i in INDICES] + [BENCH]))
-    return yf.download(allt, period="2y", auto_adjust=True, progress=False)
+    # Yahoo 偶尔限流或漏掉个别代码：重试几次，还不齐就报错退出，不生成残缺的页面
+    missing = allt
+    for attempt in range(4):
+        if attempt:
+            time.sleep(30 * attempt)
+        try:
+            df = yf.download(allt, period="2y", auto_adjust=True, progress=False)
+        except Exception as e:
+            print("download failed:", e, file=sys.stderr)
+            continue
+        missing = [t for t in allt if t not in df["Close"].columns or df["Close"][t].dropna().shape[0] < 6]  # 新上市的股票行数少，只要求够算 5 日涨跌
+        if not missing:
+            return df
+        print("missing data for", missing, file=sys.stderr)
+    sys.exit(f"行情没拉全（{missing}），本次不更新页面")
+
+
+# ---- SEC 文件列表：每次运行自动抓取，只列文件类型、事项和原文链接，不做摘要 ----
+SEC_UA = "us-stock-tracker/1.0 (scheduled dashboard build)"
+SEC_FORMS = {"8-K", "10-Q", "10-K", "6-K", "20-F", "40-F"}
+FORM_ZH = {"10-Q": "季度报告", "10-K": "年度报告", "20-F": "年度报告（外国发行人）", "40-F": "年度报告（外国发行人）",
+           "6-K": "外国发行人报告", "8-K": "临时公告"}
+ITEM_ZH = {"1.01": "签订重大协议", "1.02": "终止重大协议", "1.05": "重大网络安全事件", "2.01": "完成收购或出售资产",
+           "2.02": "发布业绩", "2.03": "新增债务或表外安排", "2.04": "债务加速到期", "2.05": "重组或裁员", "2.06": "资产减值",
+           "3.01": "收到退市或不合规通知", "3.02": "非公开发行股票", "3.03": "股东权利变更", "4.01": "更换审计师",
+           "4.02": "以往财报不可再依赖", "5.01": "控制权变更", "5.02": "董事或高管变动", "5.03": "修改章程",
+           "5.07": "股东大会投票结果", "7.01": "Reg FD 披露", "8.01": "其他事项"}
+FILING_DAYS, FILING_MAX = 60, 6
+
+
+def sec_get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": SEC_UA, "Accept-Encoding": "identity"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def fetch_filings():
+    """返回 {ticker: [{date, form, what, url}]}。某只抓不到就沿用上次缓存的，不影响页面生成。"""
+    cache = json.loads(FILINGS_FILE.read_text(encoding="utf-8")) if FILINGS_FILE.exists() else {}
+    ciks, items = cache.get("ciks", {}), cache.get("items", {})
+    try:
+        if any(t not in ciks for t in TICKERS):
+            for row in sec_get("https://www.sec.gov/files/company_tickers.json").values():
+                if row["ticker"] in TICKERS:
+                    ciks[row["ticker"]] = int(row["cik_str"])
+    except Exception as e:
+        print("SEC ticker map failed:", e, file=sys.stderr)
+    cutoff = (dt.datetime.now(ET).date() - dt.timedelta(days=FILING_DAYS)).isoformat()
+    ok = 0
+    for t in TICKERS:
+        if t not in ciks:
+            continue
+        try:
+            r = sec_get(f"https://data.sec.gov/submissions/CIK{ciks[t]:010d}.json")["filings"]["recent"]
+        except Exception as e:
+            print("SEC filings failed:", t, e, file=sys.stderr)
+            continue
+        rows = []
+        for i, form in enumerate(r["form"]):
+            if form not in SEC_FORMS or r["filingDate"][i] < cutoff:
+                continue
+            codes = [c.strip() for c in (r["items"][i] or "").split(",") if c.strip() and c.strip() != "9.01"]
+            what = "、".join(ITEM_ZH.get(c, f"Item {c}") for c in codes) or FORM_ZH.get(form, "")
+            rows.append({"date": r["filingDate"][i], "form": form, "what": what,
+                         "url": f"https://www.sec.gov/Archives/edgar/data/{ciks[t]}/{r['accessionNumber'][i].replace('-', '')}/{r['primaryDocument'][i]}"})
+            if len(rows) >= FILING_MAX:
+                break
+        items[t] = rows
+        ok += 1
+        time.sleep(0.3)
+    checked = dt.datetime.now(ET).strftime("%Y-%m-%d") if ok == len(TICKERS) else cache.get("checked", "")
+    FILINGS_FILE.write_text(json.dumps({"checked": checked, "ciks": ciks, "items": items}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return items, checked
 
 
 def metrics(df, t, base=None):
@@ -251,6 +327,7 @@ ul.news,ul.events{list-style:none;margin:0;padding:0}
 ul.news li,ul.events li{padding:9px 0;border-top:1px solid var(--line);font-size:15px;display:grid;grid-template-columns:118px 1fr;gap:8px}
 ul.news li{grid-template-columns:52px 1fr}
 ul.news li:first-child,ul.events li:first-child{border-top:0}
+h4 small.auto{font-size:12px;font-weight:400;color:var(--mute);margin-left:8px}
 .d{color:var(--navy);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;padding-top:2px}
 .est{font-size:11px;color:#7a5e12;background:#fbf1d6;border-radius:3px;padding:0 6px;margin-left:6px;white-space:nowrap}
 a{color:#1f5fa8}
@@ -382,9 +459,10 @@ def overview_row(t, name, m, sc, link):
             f"<td>{fmt(m.get('m1_rel'))}</td><td>{fmt(m['from_high'], 0)}{dd}</td><td>{since}</td><td>{sig_bar(sc)}</td></tr>")
 
 
-def render(ms, wm, im, bench, alerts_log, today_alerts, sigs):
+def render(ms, wm, im, bench, alerts_log, today_alerts, sigs, filings=None, filings_checked=""):
     asof = bench["date"]
-    now = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+    filings = filings or {}
+    now = dt.datetime.now(PT).strftime("%Y-%m-%d %H:%M")
     brand = DATA.get("brand", "光量资本 PHOTON FUND")
     ver = DATA.get("version", "")
     allm = {**ms, **wm}
@@ -511,7 +589,17 @@ def render(ms, wm, im, bench, alerts_log, today_alerts, sigs):
         P.append("<div class='cols'><div><h4>近期重要新闻</h4><ul class='news'>")
         for n in s["news"]:
             P.append(f"<li><span class='d'>{esc(md(n['date']))}</span><span>{esc(n['text'])} <a href='{esc(n['url'])}' target='_blank' rel='noopener'>原文</a><span class='src'>{src_label(n['url'])}</span></span></li>")
-        P.append("</ul></div><div><h4>接下来的时间点</h4><ul class='events'>")
+        P.append("</ul>")
+        fl = filings.get(t) or []
+        P.append(f"<h4>SEC 最新文件<small class='auto'>每日自动抓取 · 近 {FILING_DAYS} 天</small></h4>")
+        if fl:
+            P.append("<ul class='news'>")
+            for f in fl:
+                P.append(f"<li><span class='d'>{esc(md(f['date']))}</span><span><b>{esc(f['form'])}</b> {esc(f['what'])} <a href='{esc(f['url'])}' target='_blank' rel='noopener'>原文</a></span></li>")
+            P.append("</ul>")
+        else:
+            P.append(f"<p class='note'>近 {FILING_DAYS} 天没有新的 8-K、季报或年报。</p>")
+        P.append("</div><div><h4>接下来的时间点</h4><ul class='events'>")
         for e in s["events"]:
             est = "" if e.get("confirmed") else "<span class='est'>预计</span>"
             P.append(f"<li><span class='d'>{esc(e['when'])}</span><span>{esc(e['text'])}{est}</span></li>")
@@ -551,7 +639,7 @@ def render(ms, wm, im, bench, alerts_log, today_alerts, sigs):
 <li>加了"较标普"和"入池以来"两个口径。</li>
 <li>加了统一的日历，和"会上的判断 · 到期对账"。</li>
 <li>每条新闻标了来源类型。</li></ul></details></div>
-<footer>光量资本 Photon Fund · 内部参考，不构成投资建议<br>行情来自 Yahoo Finance，截至 {asof} 收盘 · 新闻来自公司公告和 SEC 文件，最近一次核对 {esc(DATA.get('news_checked', ''))} · 页面生成于 {now}（美西时间）</footer>
+<footer>光量资本 Photon Fund · 内部参考，不构成投资建议<br>行情来自 Yahoo Finance，截至 {asof} 收盘 · 新闻摘要来自公司公告和 SEC 文件，人工核对于 {esc(DATA.get('news_checked', ''))} · SEC 文件列表自动抓取于 {esc(filings_checked) or '—'} · 页面生成于 {now}（美西时间）</footer>
 </div><script src="echarts.min.js"></script><script>var CH={json.dumps(chart_data, ensure_ascii=False, separators=(',', ':'))};{JS}</script></body></html>""")
     return "\n".join(P)
 
@@ -559,7 +647,7 @@ def render(ms, wm, im, bench, alerts_log, today_alerts, sigs):
 def main():
     df = fetch()
     # 盘中运行时最后一行是未收盘的当天，去掉，保证页面上都是收盘价
-    et = dt.datetime.now(dt.timezone(dt.timedelta(hours=-5)))
+    et = dt.datetime.now(ET)
     if df.index[-1].date() == et.date() and et.hour < 16:
         df = df.iloc[:-1]
     ms = {s["ticker"]: metrics(df, s["ticker"], s.get("base")) for s in STOCKS}
@@ -580,8 +668,9 @@ def main():
         for it in items:
             if (m["date"], t, it) not in seen:
                 log.append({"date": m["date"], "ticker": t, "text": it})
+    filings, filings_checked = fetch_filings()
     ALERTS_FILE.write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
-    (HERE / "index.html").write_text(render(ms, wm, im, bench, log, today, sigs), encoding="utf-8")
+    (HERE / "index.html").write_text(render(ms, wm, im, bench, log, today, sigs, filings, filings_checked), encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
     print("asof", bench["date"])
     for t in TICKERS + WTICKERS:
