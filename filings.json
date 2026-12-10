@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-09",
+ "checked": "2026-12-10",
  "ciks": {
   "NVDA": 1045810,
   "APP": 1751008,
@@ -9,6 +9,18 @@
  },
  "items": {
   "NVDA": [
+   {
+    "date": "2026-12-09",
+    "form": "10-Q",
+    "what": "季度报告",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm"
+   },
+   {
+    "date": "2026-12-09",
+    "form": "8-K",
+    "what": "董事或高管变动",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000100/nvda-20261207.htm"
+   },
    {
     "date": "2026-11-23",
     "form": "8-K",
