@@ -108,6 +108,12 @@
   ],
   "APP": [
    {
+    "date": "2026-12-18",
+    "form": "8-K",
+    "what": "其他事项",
+    "url": "https://www.sec.gov/Archives/edgar/data/1751008/000175100826000082/app-20261218.htm"
+   },
+   {
     "date": "2026-12-16",
     "form": "8-K",
     "what": "签订重大协议、Reg FD 披露",
