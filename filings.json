@@ -74,6 +74,12 @@
   ],
   "HOOD": [
    {
+    "date": "2026-12-23",
+    "form": "8-K",
+    "what": "董事或高管变动",
+    "url": "https://www.sec.gov/Archives/edgar/data/1783879/000178387926000181/hood-20261217.htm"
+   },
+   {
     "date": "2026-10-28",
     "form": "10-Q",
     "what": "季度报告",
